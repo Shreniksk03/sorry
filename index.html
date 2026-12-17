@@ -1,0 +1,1106 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>A quick timeout</title>
+<meta name="claude:search" content="An interactive apology page styled as a scrapbook basketball court. Flip foul cards, shoot hoops in a drag-to-throw canvas mini-game, read a pinned letter beside a scoreboard, and pick a verdict that triggers confetti. Desktop only; phones see a basketball timeout screen. Also called a sorry website or apology card.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      colors: { cream: "var(--cream)", hoop: "var(--hoop)", navy: "var(--navy)", butter: "var(--butter)" },
+      fontFamily: { display: ["Fredoka", "Trebuchet MS", "system-ui", "sans-serif"], hand: ["Caveat", "Segoe Print", "cursive"] },
+    } },
+  };
+</script>
+<style>
+  /* Layout: one long scrapbook page. Chalk half-court lines sit fixed behind everything;
+     each section is a taped-down board on top of it. */
+  :root {
+    --cream: #FFF8F0;
+    --hoop: #F26419;
+    --navy: #1D2D44;
+    --butter: #FFE066;
+    --paper: #FFFFFF;
+    --line: rgba(29, 45, 68, 0.14);
+  }
+  html { scroll-behavior: smooth; }
+  body { background: var(--cream); color: var(--navy); font-family: "Fredoka", "Trebuchet MS", system-ui, sans-serif; margin: 0; }
+  #root { position: relative; min-height: 100vh; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button { font-family: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--hoop); outline-offset: 3px; }
+  .hand { font-family: "Caveat", "Segoe Print", cursive; }
+  .sticker-shadow { filter: drop-shadow(0 4px 0 rgba(29, 45, 68, 0.12)); }
+  .btn { border: 3px solid var(--navy); border-radius: 999px; padding: 14px 28px; font-weight: 600; font-size: 1.15rem; box-shadow: 0 5px 0 var(--navy); transition: transform .12s, box-shadow .12s; }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--navy); }
+  .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--navy); }
+  .tape { position: absolute; top: -14px; left: 50%; width: 92px; height: 28px; transform: translateX(-50%) rotate(-3deg); background: rgba(255, 224, 102, 0.8); border-left: 2px dashed rgba(29,45,68,.12); border-right: 2px dashed rgba(29,45,68,.12); }
+  .flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .ruled { background-image: repeating-linear-gradient(transparent 0 41px, rgba(242, 100, 25, 0.22) 41px 43px); }
+  .led { font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(255, 224, 102, 0.55); }
+  @keyframes bounceBall { 0%,100% { transform: translateY(0) scaleY(1); } 45% { transform: translateY(-120px) scaleY(1.02); } 92% { transform: translateY(0) scaleY(.92); } }
+  @keyframes shadowPulse { 0%,100% { transform: scale(1); opacity: .25; } 45% { transform: scale(.6); opacity: .1; } }
+  .ball-bounce { animation: bounceBall 1.1s cubic-bezier(.3,.0,.4,1) infinite; }
+  .ball-shadow { animation: shadowPulse 1.1s cubic-bezier(.3,.0,.4,1) infinite; }
+  .hub { transform: rotate(var(--rot, 0deg)); transform-box: fill-box; transform-origin: center; }
+  @keyframes spinw { to { transform: rotate(360deg); } }
+  .wheel-spin { animation: spinw .45s linear infinite; }
+  @keyframes beam { 0%, 100% { opacity: 0; } 10%, 30% { opacity: .95; } 20% { opacity: .2; } 40%, 75% { opacity: .95; } }
+  .beam-on { animation: beam 1.6s ease-in-out both; }
+  @keyframes puff { 0% { opacity: .95; transform: translate(0, 0) scale(.4); } 100% { opacity: 0; transform: translate(-54px, -16px) scale(1.9); } }
+  .puff { transform-box: fill-box; transform-origin: center; animation: puff .9s ease-out both; }
+  @keyframes carbounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+  .car-idle { animation: carbounce .5s ease-in-out infinite; }
+  .road-line { background-image: repeating-linear-gradient(90deg, var(--butter) 0 38px, transparent 38px 78px); }
+  .vinyl-spin { animation: spinw 2.6s linear infinite; }
+  .vinyl-spin.paused { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .ball-bounce, .ball-shadow, .wheel-spin, .car-idle, .vinyl-spin { animation: none; }
+  }
+</style>
+
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/framer-motion@10.18.0/dist/framer-motion.js"></script>
+<script src="https://unpkg.com/canvas-confetti@1.9.3/dist/confetti.browser.js"></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="config.js"></script>
+<script>
+/* ------------------------------------------------------------------
+   PHOTOS: the Best Plays polaroids. Drop your pictures in an images/ folder
+   next to this page (photo1.png to photo4.png) or change the paths here.
+   rotation = tilt in degrees. A missing image shows a placeholder frame.
+------------------------------------------------------------------- */
+const PHOTOS = [
+  { src: "images/photo1.png", caption: "game day, obviously", rotation: -3.5, sticker: "🏀" },
+  { src: "images/photo2.png", caption: "that one good night", rotation: 2.5, sticker: "✨" },
+  { src: "images/photo3.png", caption: "peace signs only", rotation: -1.5, sticker: "✌️" },
+  { src: "images/photo4.png", caption: "my favourite teammate", rotation: 3, sticker: "🧡" },
+];
+
+/* ------------------------------------------------------------------
+   SONGS: the 30-second mood-reset playlist. Drop your .mp3 clips in
+   public/audio/ (or audio/) next to this page, or change titles,
+   file paths, and startTime (hook start in seconds) here.
+------------------------------------------------------------------- */
+const SONGS = [
+  {
+    title: "CO2",
+    artist: "Prateek Kuhad",
+    src: "/audio/co2.mp3",
+    startTime: 0,
+    duration: 30,
+    caption: "First round: calm vibes only ☕",
+    rotation: -2,
+    labelColor: "var(--hoop)",
+  },
+  {
+    title: "Paravashanadenu",
+    artist: "Paramathma",
+    src: "/audio/paravashanadenu.mp3",
+    startTime: 0,
+    duration: 30,
+    caption: "Second round: alright, now you have to smile a little ✨",
+    rotation: 1.8,
+    labelColor: "var(--butter)",
+  },
+  {
+    title: "That's So True",
+    artist: "Gracie Abrams",
+    src: "/audio/thats-so-true.mp3",
+    startTime: 0,
+    duration: 30,
+    caption: "Final round: okay, sing it out loud and forgive me? 🎤",
+    rotation: -1.5,
+    labelColor: "var(--hoop)",
+  },
+];
+
+/* ------------------------------------------------------------------
+   STICKER_SRC: persistent floating companion character image.
+   Drop your transparent PNG in images/harshitha-sticker.png next to this page.
+------------------------------------------------------------------- */
+const STICKER_SRC = "images/harshitha-sticker.png";
+</script>
+<script>
+(function () {
+  const { useState, useEffect, useRef, useCallback, useMemo } = React;
+  const M = Motion; // framer-motion global
+  const { motion, AnimatePresence, MotionConfig, useMotionValue, useSpring, useTransform, useScroll } = M;
+  const html = htm.bind(React.createElement);
+  const C = window.CONFIG;
+  const fill = (s) => String(s).replace(/\{name\}/g, C.friendName);
+
+  Object.entries(C.colors).forEach(([k, v]) => document.documentElement.style.setProperty("--" + k, v));
+
+  /* ---------------- desktop gate ---------------- */
+  function isDesktop() {
+    const ua = navigator.userAgent || "";
+    const mobileUA = /Android|iPhone|iPad|iPod|Mobi|Tablet|Silk|Kindle|Opera Mini/i.test(ua) ||
+      (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+    return window.innerWidth >= C.gate.minWidth && !mobileUA;
+  }
+
+  /* ---------------- sound (muted by default) ---------------- */
+  const Sfx = {
+    on: false, ctx: null,
+    ensure() {
+      if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+      if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+      return this.ctx;
+    },
+    tone(f, d, type, vol, delay, to) {
+      const ctx = this.ctx; if (!ctx) return;
+      const t = ctx.currentTime + (delay || 0);
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+      g.gain.setValueAtTime(vol || 0.07, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d + 0.02);
+    },
+    play(name) {
+      if (!this.on || !this.ensure()) return;
+      if (name === "launch") this.tone(420, 0.18, "triangle", 0.05, 0, 160);
+      if (name === "rim") this.tone(240, 0.12, "triangle", 0.08, 0, 130);
+      if (name === "bounce") this.tone(130, 0.1, "sine", 0.09, 0, 70);
+      if (name === "score") { this.tone(900, 0.2, "sine", 0.03, 0, 300); [523, 659, 784].forEach((f, i) => this.tone(f, 0.28, "sine", 0.07, 0.08 + i * 0.09)); }
+      if (name === "beep") { this.tone(520, 0.12, "square", 0.035); this.tone(520, 0.14, "square", 0.035, 0.2); }
+      if (name === "cheer") [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, "triangle", 0.06, i * 0.09));
+    },
+  };
+
+  /* ---------------- confetti helpers ---------------- */
+  function burst(opts) {
+    try { confetti(Object.assign({ colors: C.confettiColors, disableForReducedMotion: true, zIndex: 80 }, opts)); } catch (e) {}
+  }
+  function celebrate() {
+    burst({ particleCount: 140, spread: 90, origin: { x: 0.5, y: 0.6 } });
+    setTimeout(() => burst({ particleCount: 90, angle: 60, spread: 70, origin: { x: 0, y: 0.7 } }), 250);
+    setTimeout(() => burst({ particleCount: 90, angle: 120, spread: 70, origin: { x: 1, y: 0.7 } }), 450);
+    try {
+      const shapes = ["🏀", "✨", "🧡"].map((text) => confetti.shapeFromText({ text, scalar: 2 }));
+      setTimeout(() => confetti({ shapes, scalar: 2, particleCount: 36, spread: 120, startVelocity: 38, origin: { x: 0.5, y: 0.55 }, disableForReducedMotion: true, zIndex: 80 }), 650);
+    } catch (e) {}
+  }
+
+  /* ---------------- shared bits ---------------- */
+  function Sticker({ e, top, left, right, rot = 0, size = 44, i = 0 }) {
+    return html`<${motion.div} className="sticker-shadow select-none" aria-hidden="true"
+      style=${{ position: "absolute", top, left, right, fontSize: size, lineHeight: 1, zIndex: 5, cursor: "grab" }}
+      initial=${{ rotate: rot }}
+      animate=${{ y: [0, -9, 0] }}
+      transition=${{ duration: 3.2 + i * 0.7, repeat: Infinity, ease: "easeInOut", delay: i * 0.4 }}
+      whileHover=${{ rotate: [rot, rot - 16, rot + 16, rot - 9, rot + 9, rot], scale: 1.18, transition: { duration: 0.6 } }}>${e}<//>`;
+  }
+  const Stickers = ({ list }) => list.map((s, i) => html`<${Sticker} key=${i} i=${i} ...${s} />`);
+
+  function Heading({ children, note, wide }) {
+    return html`<div className="mb-12">
+      ${note && html`<div className="hand text-3xl text-hoop -rotate-2 mb-2">${note}</div>`}
+      <h2 className=${"text-5xl font-bold leading-[1.05] " + (wide ? "max-w-[26ch]" : "max-w-[18ch]")}>${children}</h2>
+    </div>`;
+  }
+
+  function Ball({ size = 64 }) {
+    return html`<svg width=${size} height=${size} viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="46" fill="var(--hoop)" stroke="var(--navy)" strokeWidth="5" />
+      <path d="M50 4 V96 M4 50 H96" stroke="var(--navy)" strokeWidth="4" fill="none" />
+      <path d="M17 17 Q50 50 17 83 M83 17 Q50 50 83 83" stroke="var(--navy)" strokeWidth="4" fill="none" />
+    </svg>`;
+  }
+
+  function CourtLines() {
+    return html`<svg className="fixed inset-0 w-full h-full pointer-events-none" style=${{ zIndex: 0, opacity: 0.1 }} viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><filter id="chalk"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="3" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="5" /></filter></defs>
+      <g fill="none" stroke="var(--navy)" strokeWidth="5" strokeLinecap="round" filter="url(#chalk)">
+        <rect x="60" y="50" width="1480" height="800" />
+        <path d="M800 50 V850" />
+        <circle cx="800" cy="450" r="130" />
+        <rect x="60" y="300" width="380" height="300" />
+        <path d="M440 330 A120 120 0 0 1 440 570" />
+        <path d="M60 130 H220 A340 340 0 0 1 220 770 H60" />
+        <circle cx="110" cy="450" r="26" />
+        <rect x="1160" y="300" width="380" height="300" />
+        <path d="M1160 330 A120 120 0 0 0 1160 570" />
+        <path d="M1540 130 H1380 A340 340 0 0 0 1380 770 H1540" />
+        <circle cx="1490" cy="450" r="26" />
+      </g>
+    </svg>`;
+  }
+
+  /* ---------------- gate ---------------- */
+  function Blocker() {
+    return html`<main className="min-h-screen flex items-center justify-center text-center" style=${{ padding: "32px max(20px, env(safe-area-inset-left, 0px))" }}>
+      <div className="max-w-md relative">
+        <div className="relative h-44 flex items-end justify-center mb-6">
+          <div className="ball-shadow absolute bottom-0 w-16 h-3 rounded-full bg-navy"></div>
+          <div className="ball-bounce mb-3"><${Ball} size=${68} /></div>
+        </div>
+        <h1 className="text-5xl font-bold mb-4">${C.gate.headline}</h1>
+        <p className="text-xl leading-relaxed">${C.gate.sub}</p>
+        <div className="hand text-3xl bg-butter border-[3px] border-navy inline-block px-4 py-1 mt-8 rotate-[-6deg] shadow-[3px_3px_0_var(--navy)]">${C.gate.sticker}</div>
+      </div>
+    </main>`;
+  }
+
+  /* ---------------- section 1: hero ---------------- */
+  function Hero() {
+    const mx = useMotionValue(0), my = useMotionValue(0);
+    const sx = useSpring(mx, { stiffness: 90, damping: 14 }), sy = useSpring(my, { stiffness: 90, damping: 14 });
+    const tx = useTransform(sx, [-0.5, 0.5], [-34, 34]), ty = useTransform(sy, [-0.5, 0.5], [-22, 22]);
+    const rz = useTransform(sx, [-0.5, 0.5], [-9, 9]);
+    const onMove = (e) => { mx.set(e.clientX / window.innerWidth - 0.5); my.set(e.clientY / window.innerHeight - 0.5); };
+    return html`<header id="hero" className="relative" onMouseMove=${onMove}>
+      <div className="max-w-[1180px] mx-auto px-12 pt-24 pb-28 grid grid-cols-[1.25fr_1fr] gap-10 items-center relative">
+        <${Stickers} list=${C.hero.stickers} />
+        <div className="relative z-10">
+          <div className="hand text-3xl text-hoop -rotate-2 mb-3">tip-off</div>
+          <h1 className="text-[clamp(2.8rem,4.8vw,4.6rem)] font-bold leading-[1.02] mb-6">${fill(C.hero.headline)}</h1>
+          <p className="text-2xl leading-snug max-w-[34ch] mb-10">${fill(C.hero.sub)}</p>
+          <button className="btn bg-hoop text-white" onClick=${() => document.getElementById("fouls").scrollIntoView({ behavior: "smooth" })}>${C.hero.cta}</button>
+        </div>
+        <div className="relative h-[430px] flex justify-center">
+          <${motion.div} style=${{ x: tx, y: ty, rotate: rz }} className="relative">
+            <svg width="40" height="90" viewBox="0 0 40 90" className="mx-auto block -mb-3 relative z-10" aria-hidden="true"><path d="M20 90 C20 40 4 30 20 4 C36 30 20 40 20 90" stroke="var(--navy)" strokeWidth="4" fill="none" strokeLinecap="round" /></svg>
+            <div className="w-[270px] bg-navy text-butter text-center pt-14 pb-8 px-6 rounded-[18px] shadow-[8px_10px_0_rgba(29,45,68,0.18)] relative" style=${{ clipPath: "polygon(0 0, 100% 0, 100% 86%, 88% 100%, 0 100%)" }}>
+              <div className="absolute top-5 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-cream"></div>
+              <div className="text-5xl font-bold tracking-wide leading-none">${C.hero.tagTop}</div>
+              <div className="led text-8xl font-bold text-white my-3 leading-none">${C.hero.tagNumber}</div>
+              <div className="hand text-3xl text-hoop bg-butter inline-block px-3 rounded rotate-[-3deg]">${C.hero.tagBottom}</div>
+            </div>
+          <//>
+        </div>
+      </div>
+    </header>`;
+  }
+
+  /* ---------------- section 2: foul cards ---------------- */
+  function FoulCard({ item, i }) {
+    const [flipped, setFlipped] = useState(false);
+    const tilt = [-2.5, 1.5, -1.2][i % 3];
+    return html`<${motion.button} type="button" aria-pressed=${flipped} onClick=${() => setFlipped((f) => !f)}
+      className="relative text-left h-[330px] w-full bg-transparent border-0 p-0"
+      style=${{ perspective: 1100 }} initial=${{ rotate: tilt }} whileHover=${{ rotate: 0, y: -8 }} transition=${{ type: "spring", stiffness: 220, damping: 16 }}>
+      <${motion.div} className="absolute inset-0" style=${{ transformStyle: "preserve-3d" }} animate=${{ rotateY: flipped ? 180 : 0 }} transition=${{ type: "spring", stiffness: 120, damping: 15 }}>
+        <div className="flip-face absolute inset-0 bg-white border-[3px] border-navy rounded-xl p-6 pb-5 flex flex-col shadow-[6px_8px_0_rgba(29,45,68,0.16)]">
+          <span className="tape"></span>
+          <div className="flex-1 rounded-lg bg-butter border-2 border-navy flex items-center justify-center text-[88px] leading-none">${item.emoji}</div>
+          <div className="pt-4">
+            <div className="text-sm font-semibold tracking-[0.14em] uppercase text-hoop">${item.label}</div>
+            <div className="text-3xl font-bold leading-tight">${item.title}</div>
+          </div>
+        </div>
+        <div className="flip-face absolute inset-0 bg-navy text-cream border-[3px] border-navy rounded-xl p-7 flex flex-col justify-between shadow-[6px_8px_0_rgba(29,45,68,0.16)]" style=${{ transform: "rotateY(180deg)" }}>
+          <span className="tape"></span>
+          <div className="text-sm font-semibold tracking-[0.14em] uppercase text-butter pt-2">${item.label}: ${item.title}</div>
+          <p className="text-[1.35rem] leading-snug">${item.text}</p>
+          <div className="hand text-2xl text-butter">${C.fouls.flipBack}</div>
+        </div>
+      <//>
+    <//>`;
+  }
+  function Fouls() {
+    return html`<section id="fouls" className="relative max-w-[1180px] mx-auto px-12 py-24">
+      <${Stickers} list=${C.fouls.stickers} />
+      <${Heading} note=${C.fouls.hint}>${C.fouls.heading}<//>
+      <div className="grid grid-cols-3 gap-10">${C.fouls.items.map((it, i) => html`<${FoulCard} key=${i} item=${it} i=${i} />`)}</div>
+    </section>`;
+  }
+
+  /* ---------------- best plays gallery ---------------- */
+  function Polaroid({ photo, i }) {
+    const [bad, setBad] = useState(false);
+    const src = String(photo.src).replace(/^\//, ""); // "/images/x.jpg" becomes relative so it works beside this page
+    return html`<${motion.figure} className="relative m-0" style=${{ marginTop: i % 2 ? 36 : 0 }}
+      initial=${{ rotate: photo.rotation }} whileHover=${{ rotate: 0, y: -14, scale: 1.04 }} transition=${{ type: "spring", stiffness: 220, damping: 16 }}>
+      <div className="relative bg-white border-[3px] border-navy rounded-sm px-3 pt-3 pb-4 shadow-[6px_8px_0_rgba(29,45,68,0.16)]">
+        <span className="tape"></span>
+        <div className="relative aspect-square overflow-hidden border-2 border-navy/20 bg-butter/40">
+          ${bad
+            ? html`<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center p-4 border-[3px] border-dashed border-navy/35 bg-butter/50">
+                <div className="text-6xl leading-none" aria-hidden="true">📸</div>
+                <div className="hand text-3xl leading-none">${C.gallery.placeholder}</div>
+                <div className="text-sm text-navy/60">${src}</div>
+              </div>`
+            : html`<img src=${src} alt=${photo.caption} draggable="false" loading="lazy" onError=${() => setBad(true)} className="absolute inset-0 w-full h-full object-cover block" />`}
+        </div>
+        <figcaption className="hand text-[1.9rem] leading-none text-center pt-5 pb-1">${photo.caption}</figcaption>
+      </div>
+      <${Sticker} e=${photo.sticker} top=${-22} right=${-14} rot=${i % 2 ? -12 : 12} size=${40} i=${i} />
+    <//>`;
+  }
+  function Gallery() {
+    return html`<section id="plays" className="relative max-w-[1180px] mx-auto px-12 py-24">
+      <${Heading} wide=${true} note=${C.gallery.note}>${C.gallery.heading}<//>
+      <div className="grid grid-cols-4 gap-8">${PHOTOS.map((ph, i) => html`<${Polaroid} key=${i} photo=${ph} i=${i} />`)}</div>
+    </section>`;
+  }
+
+  /* ---------------- Mini Cooper ---------------- */
+  function MiniCooper({ flashKey = 0, puffKey = 0, spin = false }) {
+    const wheel = (cx) => html`<g transform=${"translate(" + cx + " 124)"}>
+      <circle r="25" fill="var(--navy)" />
+      <g className=${"hub " + (spin ? "wheel-spin" : "")}>
+        <circle r="14" fill="var(--cream)" stroke="var(--navy)" strokeWidth="2" />
+        <path d="M0 -12 V12 M-12 0 H12 M-8.5 -8.5 L8.5 8.5 M-8.5 8.5 L8.5 -8.5" stroke="var(--navy)" strokeWidth="2.2" strokeLinecap="round" />
+        <circle r="3.6" fill="var(--hoop)" />
+      </g></g>`;
+    return html`<svg viewBox="0 0 320 160" width="100%" style=${{ overflow: "visible", display: "block" }} aria-hidden="true">
+      <ellipse cx="166" cy="150" rx="146" ry="5" fill="rgba(29,45,68,.2)" />
+      <path d="M52 128 A30 30 0 0 1 112 128 Z M212 128 A30 30 0 0 1 272 128 Z" fill="var(--navy)" />
+      <path d="M22 122 V100 Q22 88 34 86 L66 82 L296 82 Q313 84 313 100 V122 Q313 128 306 128 H28 Q22 128 22 122 Z" fill="var(--hoop)" stroke="var(--navy)" strokeWidth="3.5" strokeLinejoin="round" />
+      <path d="M72 82 L92 40 Q95 34 102 34 H216 Q224 34 228 41 L250 82 Z" fill="var(--navy)" stroke="var(--navy)" strokeWidth="3.5" strokeLinejoin="round" />
+      <path d="M84 79 L99 46 H148 V79 Z M158 79 V46 H212 Q217 46 220 52 L238 79 Z" fill="var(--cream)" stroke="var(--navy)" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M114 39 H204" stroke="var(--cream)" strokeWidth="2.6" strokeLinecap="round" />
+      <rect x="248" y="87" width="58" height="6" rx="3" fill="var(--cream)" />
+      <rect x="248" y="96" width="58" height="3" rx="1.5" fill="var(--cream)" />
+      <path d="M158 84 V120" stroke="var(--navy)" strokeWidth="2" opacity=".55" />
+      <rect x="164" y="96" width="14" height="4" rx="2" fill="var(--cream)" stroke="var(--navy)" strokeWidth="1.5" />
+      <ellipse cx="234" cy="76" rx="7" ry="4.5" fill="var(--navy)" />
+      <rect x="20" y="98" width="7" height="13" rx="2" fill="#E63946" stroke="var(--navy)" strokeWidth="1.6" />
+      <rect x="16" y="121" width="22" height="7" rx="3" fill="var(--cream)" stroke="var(--navy)" strokeWidth="1.8" />
+      <rect x="298" y="108" width="14" height="11" rx="3" fill="var(--cream)" stroke="var(--navy)" strokeWidth="2" />
+      <path d="M302 110 V117 M306 110 V117 M310 110 V117" stroke="var(--navy)" strokeWidth="1.3" />
+      <rect x="294" y="121" width="22" height="7" rx="3" fill="var(--cream)" stroke="var(--navy)" strokeWidth="1.8" />
+      <circle cx="294" cy="97" r="13" fill="var(--cream)" stroke="var(--navy)" strokeWidth="3" />
+      <circle cx="294" cy="97" r="7.5" fill="#FFF3C4" stroke="var(--navy)" strokeWidth="1.5" />
+      ${flashKey > 0 && html`<g key=${"f" + flashKey}>
+        <polygon className="beam-on" points="304,97 440,58 440,138" fill="var(--butter)" opacity="0" />
+        <circle className="beam-on" cx="294" cy="97" r="10" fill="var(--butter)" opacity="0" />
+      </g>`}
+      ${wheel(82)}${wheel(242)}
+      ${puffKey > 0 && html`<g key=${"p" + puffKey}>${[0, 1, 2].map((n) => html`<circle key=${n} className="puff" cx=${10 - n * 6} cy=${120 - n * 3} r=${6 + n} fill="var(--cream)" stroke="var(--navy)" strokeWidth="2" style=${{ animationDelay: n * 0.12 + "s" }} />`)}</g>`}
+    </svg>`;
+  }
+
+  const CAR_W = 210;
+  function Road() {
+    const wrap = useRef(null), car = useRef(null);
+    const [flash, setFlash] = useState(0), [puff, setPuff] = useState(0), [bubble, setBubble] = useState(null), [hearts, setHearts] = useState(null);
+    const t1 = useRef(null), t2 = useRef(null);
+    useEffect(() => {
+      let raf = 0;
+      const upd = () => {
+        raf = 0;
+        const el = wrap.current, cr = car.current; if (!el || !cr) return;
+        const r = el.getBoundingClientRect(), vh = window.innerHeight;
+        const p = Math.min(1, Math.max(0, (vh - r.top) / (vh + r.height)));
+        const x = p * (r.width + CAR_W) - CAR_W;
+        cr.style.transform = "translateX(" + x.toFixed(1) + "px)";
+        cr.style.setProperty("--rot", (x * 3.6).toFixed(1) + "deg");
+      };
+      const on = () => { if (!raf) raf = requestAnimationFrame(upd); };
+      upd();
+      window.addEventListener("scroll", on, { passive: true }); window.addEventListener("resize", on);
+      return () => { window.removeEventListener("scroll", on); window.removeEventListener("resize", on); if (raf) cancelAnimationFrame(raf); };
+    }, []);
+    const honk = () => {
+      const id = Date.now();
+      setFlash(id); setPuff(id); setBubble(id);
+      setHearts(Array.from({ length: 8 }, (_, i) => ({ e: ["🧡", "🏀", "❤️", "🏀", "🧡", "💛", "🏀", "🧡"][i], x: (Math.random() - 0.3) * 150, y: 70 + Math.random() * 80, r: (Math.random() - 0.5) * 70, d: i * 0.07, id })));
+      Sfx.play("beep");
+      clearTimeout(t1.current); clearTimeout(t2.current);
+      t1.current = setTimeout(() => setBubble(null), 1900); t2.current = setTimeout(() => setHearts(null), 2100);
+    };
+    return html`<div ref=${wrap} id="road" className="relative w-full h-[170px]" style=${{ zIndex: 2 }}>
+      <div className="hand text-3xl text-hoop rotate-2 absolute right-14 top-2">${C.road.hint} ↓</div>
+      <div className="absolute left-0 right-0 bottom-0 h-[42px] bg-navy border-t-[4px] border-cream">
+        <div className="road-line absolute left-0 right-0 top-[17px] h-[5px] opacity-90"></div>
+      </div>
+      <div ref=${car} className="absolute left-0" style=${{ bottom: 33, width: CAR_W, willChange: "transform" }}>
+        <button type="button" onClick=${honk} aria-label=${C.road.carLabel} className="block w-full p-0 border-0 bg-transparent cursor-pointer rounded-xl hover:-translate-y-0.5 transition-transform">
+          <${MiniCooper} flashKey=${flash} puffKey=${puff} />
+        <//>
+        <${AnimatePresence}>
+          ${bubble && html`<${motion.div} key=${bubble} initial=${{ scale: 0.3, opacity: 0, y: 10 }} animate=${{ scale: 1, opacity: 1, y: 0 }} exit=${{ scale: 0.8, opacity: 0, y: -10 }} transition=${{ type: "spring", stiffness: 300, damping: 16 }}
+            role="status" className="absolute -top-12 left-[58%] whitespace-nowrap bg-butter border-[3px] border-navy rounded-xl px-4 py-1.5 text-xl font-semibold shadow-[3px_4px_0_var(--navy)] pointer-events-none">
+            ${C.road.beep}
+            <span className="absolute -bottom-[9px] left-6 w-3.5 h-3.5 bg-butter border-r-[3px] border-b-[3px] border-navy rotate-45"></span>
+          <//>`}
+        <//>
+        ${hearts && hearts.map((h, i) => html`<${motion.div} key=${h.id + "-" + i} className="absolute pointer-events-none text-3xl leading-none" style=${{ left: "52%", top: 10 }}
+          initial=${{ opacity: 1, x: 0, y: 0, scale: 0.6, rotate: 0 }} animate=${{ opacity: [1, 1, 0], x: h.x, y: -h.y, scale: 1.1, rotate: h.r }} transition=${{ duration: 1.7, delay: h.d, ease: "easeOut" }} aria-hidden="true">${h.e}<//>`)}
+      </div>
+    </div>`;
+  }
+
+  function DriveBy({ id }) {
+    return html`<${motion.div} key=${id} className="fixed left-0 pointer-events-none flex items-end" style=${{ bottom: 18, zIndex: 75 }}
+      initial=${{ x: -720 }} animate=${{ x: window.innerWidth + 120 }} transition=${{ duration: 4.4, ease: "easeInOut", delay: 0.25 }} aria-hidden="true">
+      <${motion.div} animate=${{ rotate: [-2, 2, -2] }} transition=${{ duration: 0.5, repeat: Infinity }} style=${{ originX: 1 }}
+        className="bg-cream border-[3px] border-navy px-7 py-2 mb-14 hand text-4xl font-bold whitespace-nowrap shadow-[4px_5px_0_rgba(29,45,68,0.25)]">${C.road.banner}<//>
+      <div className="w-24 h-[3px] bg-navy mb-[58px] -ml-0.5"></div>
+      <div className="car-idle" style=${{ width: 270 }}><${MiniCooper} spin=${true} /></div>
+    <//>`;
+  }
+
+  /* ---------------- section 3: shooting game ---------------- */
+  const W = 900, H = 440;
+  function Game({ onMade, hintGone }) {
+    const cvs = useRef(null);
+    const onMadeRef = useRef(onMade);
+    onMadeRef.current = onMade;
+    useEffect(() => {
+      const R = 16, BX = 150, BY = 320, FLOOR = 402, G = 0.4, K = 0.3, MAXP = 95;
+      const rimY = 212, rimL = 680, rimR = 772, BB = 790;
+      const c = cvs.current, ctx = c.getContext("2d");
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const s = { x: BX, y: BY, vx: 0, vy: 0, rot: 0, state: "idle", pull: null, frames: 0, scored: false, after: 0, net: 0, hintShown: true };
+      const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+      const col = { hoop: css("--hoop"), navy: css("--navy"), butter: css("--butter"), cream: css("--cream") };
+
+      const pt = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) }; };
+      const clampPull = (p) => { let dx = BX - p.x, dy = BY - p.y; const d = Math.hypot(dx, dy); if (d > MAXP) { dx = dx / d * MAXP; dy = dy / d * MAXP; } return { dx, dy }; };
+      const down = (e) => { if (s.state !== "idle") return; c.setPointerCapture(e.pointerId); s.pull = clampPull(pt(e)); };
+      const move = (e) => { if (s.pull) s.pull = clampPull(pt(e)); };
+      const up = () => {
+        if (!s.pull) return;
+        const p = s.pull; s.pull = null;
+        if (Math.hypot(p.dx, p.dy) < 20) return;
+        s.vx = p.dx * K; s.vy = p.dy * K; s.state = "fly"; s.frames = 0; s.scored = false; s.after = 0; s.hintShown = false;
+        s.x = BX; s.y = BY; Sfx.play("launch");
+      };
+      c.addEventListener("pointerdown", down); c.addEventListener("pointermove", move);
+      c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+
+      function reset() { s.x = BX; s.y = BY; s.vx = 0; s.vy = 0; s.state = "idle"; s.rot = 0; }
+      function step() {
+        s.net *= 0.93;
+        if (s.state !== "fly") return;
+        s.frames++;
+        const py = s.y;
+        s.vy += G; s.x += s.vx; s.y += s.vy; s.rot += s.vx * 0.04;
+        [rimL, rimR].forEach((rx) => {
+          const dx = s.x - rx, dy = s.y - rimY, d = Math.hypot(dx, dy), m = R + 4;
+          if (d < m && d > 0) {
+            const nx = dx / d, ny = dy / d; s.x = rx + nx * m; s.y = rimY + ny * m;
+            const vn = s.vx * nx + s.vy * ny;
+            if (vn < 0) { s.vx -= 1.6 * vn * nx; s.vy -= 1.6 * vn * ny; if (Math.abs(vn) > 2) Sfx.play("rim"); }
+          }
+        });
+        if (s.x + R > BB && s.y > 112 && s.y < 262) { s.x = BB - R; if (s.vx > 0) { s.vx *= -0.55; Sfx.play("rim"); } }
+        if (s.x - R < 0) { s.x = R; s.vx = Math.abs(s.vx) * 0.6; }
+        if (s.x + R > W) { s.x = W - R; s.vx = -Math.abs(s.vx) * 0.6; }
+        if (s.y - R < 0) { s.y = R; s.vy = Math.abs(s.vy) * 0.5; }
+        if (s.y + R > FLOOR) { s.y = FLOOR - R; if (Math.abs(s.vy) > 2) Sfx.play("bounce"); s.vy *= -0.55; s.vx *= 0.85; if (Math.abs(s.vy) < 1.2) s.vy = 0; }
+        if (!s.scored && py < rimY && s.y >= rimY && s.vy > 0 && s.x > rimL + 8 && s.x < rimR - 8) {
+          s.scored = true; s.net = 1; Sfx.play("score");
+          const r = c.getBoundingClientRect();
+          burst({ particleCount: 70, spread: 80, startVelocity: 32, origin: { x: (r.left + (rimL + rimR) / 2 * r.width / W) / window.innerWidth, y: (r.top + rimY * r.height / H) / window.innerHeight } });
+          onMadeRef.current();
+        }
+        if (s.scored) s.after++;
+        const rest = s.y + R >= FLOOR - 0.5 && Math.abs(s.vx) < 0.4 && s.vy === 0;
+        if (s.frames > 420 || s.after > 80 || (rest && s.frames > 20)) reset();
+      }
+
+      function ballAt(x, y, rot) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+        ctx.fillStyle = col.hoop; ctx.strokeStyle = col.navy; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-R, 0); ctx.lineTo(R, 0); ctx.moveTo(0, -R); ctx.lineTo(0, R);
+        ctx.moveTo(-R * 0.7, -R * 0.7); ctx.quadraticCurveTo(0, 0, -R * 0.7, R * 0.7);
+        ctx.moveTo(R * 0.7, -R * 0.7); ctx.quadraticCurveTo(0, 0, R * 0.7, R * 0.7); ctx.stroke();
+        ctx.restore();
+      }
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        // floor
+        ctx.fillStyle = "#F6DDB0"; ctx.fillRect(0, FLOOR, W, H - FLOOR);
+        ctx.strokeStyle = col.navy; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, FLOOR); ctx.lineTo(W, FLOOR); ctx.stroke();
+        ctx.globalAlpha = 0.12; ctx.lineWidth = 2; for (let x = 40; x < W; x += 110) { ctx.beginPath(); ctx.moveTo(x, FLOOR); ctx.lineTo(x - 30, H); ctx.stroke(); } ctx.globalAlpha = 1;
+        // pole + backboard
+        ctx.fillStyle = col.navy; ctx.fillRect(806, 250, 10, FLOOR - 250);
+        ctx.fillStyle = "#fff"; ctx.strokeStyle = col.navy; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(BB, 110, 14, 150, 4); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = col.hoop; ctx.lineWidth = 3; ctx.strokeRect(BB + 2, 190, 10, 40);
+        // shadow
+        ctx.fillStyle = "rgba(29,45,68,.18)"; const sh = Math.max(0.35, 1 - (FLOOR - s.y) / 420);
+        ctx.beginPath(); ctx.ellipse(s.pull ? BX : s.x, FLOOR + 10, 18 * sh, 5 * sh, 0, 0, 7); ctx.fill();
+        // ball + slingshot guide
+        let bx = s.x, by = s.y;
+        if (s.pull) {
+          bx = BX - s.pull.dx; by = BY - s.pull.dy;
+          ctx.strokeStyle = col.navy; ctx.lineWidth = 3; ctx.setLineDash([2, 7]); ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(BX, BY); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+          let gx = BX, gy = BY, gvx = s.pull.dx * K, gvy = s.pull.dy * K;
+          for (let i = 0; i < 90; i++) { gvy += G; gx += gvx; gy += gvy; if (i % 4 === 3) { ctx.globalAlpha = Math.max(0.15, 1 - i / 100); ctx.fillStyle = col.hoop; ctx.beginPath(); ctx.arc(gx, gy, 4.5, 0, 7); ctx.fill(); } }
+          ctx.globalAlpha = 1;
+        }
+        ballAt(bx, by, s.rot);
+        // net (in front of ball so it reads as a net)
+        const sway = Math.sin(t / 60) * s.net * 7;
+        ctx.strokeStyle = "rgba(29,45,68,.55)"; ctx.lineWidth = 1.8;
+        const top = [0, 1, 2, 3, 4, 5].map((i) => rimL + 6 + i * ((rimR - rimL - 12) / 5));
+        top.forEach((x, i) => { const bxn = 700 + i * 14 + sway; ctx.beginPath(); ctx.moveTo(x, rimY + 2); ctx.lineTo(bxn, rimY + 44); ctx.stroke(); });
+        for (let k = 1; k <= 3; k++) { const f = k / 4; ctx.beginPath(); for (let i = 0; i < 6; i++) { const x = top[i] + (700 + i * 14 + sway - top[i]) * f, y = rimY + 2 + 42 * f; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
+        // rim
+        ctx.strokeStyle = col.hoop; ctx.lineWidth = 8; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(rimL, rimY); ctx.lineTo(BB, rimY); ctx.stroke();
+        ctx.fillStyle = col.hoop; ctx.beginPath(); ctx.arc(rimL, rimY, 6, 0, 7); ctx.fill();
+        // hint
+        if (s.hintShown && s.state === "idle" && !s.pull) {
+          ctx.fillStyle = col.navy; ctx.font = "30px Caveat, 'Segoe Print', cursive"; ctx.textAlign = "left";
+          ctx.fillText("pull back from the ball, then let go", 40, 392);
+        }
+      }
+      let last = performance.now(), acc = 0, raf;
+      const loop = (t) => {
+        acc += Math.min(50, t - last); last = t;
+        while (acc >= 16.667) { step(); acc -= 16.667; }
+        draw(t); raf = requestAnimationFrame(loop);
+      };
+      raf = requestAnimationFrame(loop);
+      return () => { cancelAnimationFrame(raf); c.removeEventListener("pointerdown", down); c.removeEventListener("pointermove", move); c.removeEventListener("pointerup", up); c.removeEventListener("pointercancel", up); };
+    }, []);
+    return html`<canvas ref=${cvs} className="w-full block rounded-2xl border-[3px] border-navy bg-white shadow-[7px_9px_0_rgba(29,45,68,0.16)] touch-none cursor-grab active:cursor-grabbing" style=${{ aspectRatio: W + " / " + H }} aria-label="Basketball shooting game. Drag back from the ball and release to shoot at the hoop on the right." role="img"></canvas>`;
+  }
+
+  function Shootout() {
+    const [made, setMade] = useState(0);
+    const [popup, setPopup] = useState(null);
+    const [sound, setSound] = useState(false);
+    const timer = useRef(null);
+    const madeRef = useRef(0);
+    const onMade = useCallback(() => {
+      madeRef.current += 1; const n = madeRef.current; setMade(n);
+      const text = n <= C.game.messages.length ? C.game.messages[n - 1] : C.game.extra[(n - C.game.messages.length - 1) % C.game.extra.length];
+      setPopup({ id: n, text }); clearTimeout(timer.current); timer.current = setTimeout(() => setPopup(null), 3800);
+    }, []);
+    const toggleSound = () => { const v = !sound; Sfx.on = v; if (v) { Sfx.ensure(); Sfx.play("score"); } setSound(v); };
+    return html`<section id="game" className="relative max-w-[1180px] mx-auto px-12 py-24">
+      <${Stickers} list=${C.game.stickers} />
+      <div className="flex items-end justify-between gap-8 mb-10">
+        <${Heading} note=${C.game.progress + ": " + Math.min(made, 3) + " / 3"}>${C.game.heading}<//>
+        <button type="button" onClick=${toggleSound} aria-pressed=${sound} className="mb-12 shrink-0 border-[3px] border-navy rounded-full px-5 py-2 text-lg font-medium bg-white hover:bg-butter transition-colors">${sound ? "🔊 " + C.game.soundOn : "🔇 " + C.game.soundOff}</button>
+      </div>
+      <p className="text-xl -mt-6 mb-8 max-w-[52ch]">${C.game.sub}</p>
+      <div className="grid grid-cols-[1fr_290px] gap-8 items-start">
+        <div className="relative">
+          <${Game} onMade=${onMade} />
+          <${AnimatePresence}>
+            ${popup && html`<${motion.div} key=${popup.id} initial=${{ scale: 0.3, y: 30, rotate: -12, opacity: 0 }} animate=${{ scale: 1, y: 0, rotate: -3, opacity: 1 }} exit=${{ scale: 0.8, y: -20, opacity: 0 }} transition=${{ type: "spring", stiffness: 260, damping: 15 }}
+              role="status" className="absolute left-1/2 top-6 -translate-x-1/2 w-[min(78%,480px)] bg-butter border-[3px] border-navy rounded-lg px-6 py-4 text-center text-2xl font-semibold shadow-[5px_6px_0_var(--navy)] pointer-events-none z-10">${popup.text}<//>`}
+          <//>
+        </div>
+        <ol className="flex flex-col gap-5 list-none p-0 m-0">
+          ${C.game.messages.map((m, i) => {
+            const open = made > i;
+            return html`<li key=${i}><${motion.div} animate=${{ rotate: open ? [0, -3 + i * 3, 1 - i] : [-1 + i, 0.6 - i * 0.5, -1 + i], scale: open ? [0.9, 1.06, 1] : 1 }} transition=${{ duration: 0.5 }}
+              className=${"relative border-[3px] border-navy rounded-lg px-5 py-4 min-h-[104px] flex items-center " + (open ? "bg-butter shadow-[4px_5px_0_var(--navy)]" : "bg-white/70 border-dashed text-navy/60")}>
+              ${open ? html`<span className="hand text-[1.7rem] leading-[1.1]">${m}</span>` : html`<span className="text-lg font-medium">🔒 ${C.game.locked.replace("{n}", i + 1)}</span>`}
+            <//></li>`;
+          })}
+        </ol>
+      </div>
+      <div className="mt-8"><a href="#letter" className="hand text-3xl text-hoop underline decoration-wavy underline-offset-4 hover:text-navy" onClick=${(e) => { e.preventDefault(); document.getElementById("letter").scrollIntoView({ behavior: "smooth" }); }}>${C.game.skip} ↓</a></div>
+    </section>`;
+  }
+
+  /* ---------------- emergency mood-reset playlist ---------------- */
+  function formatCountdown(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    return mins + ":" + String(rem).padStart(2, "0");
+  }
+
+  function VinylDisc({ playing, labelColor }) {
+    return html`<div className="relative w-36 h-36 mx-auto my-2 select-none" aria-hidden="true">
+      <svg viewBox="0 0 120 120" className=${"w-full h-full drop-shadow-[0_4px_0_rgba(29,45,68,0.18)] vinyl-spin " + (playing ? "" : "paused")}>
+        <circle cx="60" cy="60" r="56" fill="var(--navy)" stroke="var(--navy)" strokeWidth="3" />
+        <circle cx="60" cy="60" r="47" fill="none" stroke="rgba(255,248,240,0.14)" strokeWidth="1.5" />
+        <circle cx="60" cy="60" r="39" fill="none" stroke="rgba(255,248,240,0.12)" strokeWidth="1.5" />
+        <circle cx="60" cy="60" r="31" fill="none" stroke="rgba(255,248,240,0.14)" strokeWidth="1.5" />
+        <path d="M22 34 A46 46 0 0 1 48 16" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="60" cy="60" r="21" fill=${labelColor} stroke="var(--cream)" strokeWidth="2.5" />
+        <circle cx="60" cy="60" r="5" fill="var(--cream)" stroke="var(--navy)" strokeWidth="2" />
+      </svg>
+      <div className="absolute -top-1 -right-2 transition-transform duration-300 origin-[18px_10px]" style=${{ transform: playing ? "rotate(22deg)" : "rotate(0deg)" }}>
+        <svg width="32" height="58" viewBox="0 0 32 58">
+          <circle cx="18" cy="10" r="7" fill="var(--butter)" stroke="var(--navy)" strokeWidth="2.5" />
+          <path d="M18 17 L13 45 L8 50" fill="none" stroke="var(--navy)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="4" y="47" width="8" height="6" rx="1.5" fill="var(--hoop)" stroke="var(--navy)" strokeWidth="2" />
+        </svg>
+      </div>
+    </div>`;
+  }
+
+  function VinylCard({ song, index, unlocked, played, playing, elapsed, missing, onToggle, onUnlock }) {
+    const P = C.playlist;
+    const remaining = Math.max(0, song.duration - elapsed);
+    const pct = Math.min(100, Math.max(0, (elapsed / song.duration) * 100));
+    const fileName = String(song.src).split("/").pop();
+    return html`<${motion.article} initial=${{ rotate: song.rotation }} whileHover=${{ rotate: 0, y: -6 }} transition=${{ type: "spring", stiffness: 220, damping: 16 }}
+      className=${"relative bg-white border-[3px] border-navy rounded-2xl p-6 flex flex-col justify-between shadow-[6px_8px_0_rgba(29,45,68,0.16)] " + (playing ? "ring-4 ring-butter/80" : "")}>
+      <span className="tape"></span>
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <span className="inline-flex items-center justify-center px-3 py-0.5 rounded-full bg-cream border-2 border-navy text-sm font-bold tracking-wide">#${index + 1}</span>
+        ${played
+          ? html`<${motion.span} initial=${{ scale: 0.6, rotate: -10 }} animate=${{ scale: 1, rotate: 4 }} className="inline-block bg-butter border-2 border-navy rounded-full px-3 py-0.5 text-sm font-bold shadow-[2px_3px_0_var(--navy)]">${P.playedBadge}<//>`
+          : playing
+            ? html`<span className="inline-block bg-hoop text-white border-2 border-navy rounded-full px-3 py-0.5 text-xs font-bold tracking-wider uppercase animate-pulse">Playing</span>`
+            : html`<span className="text-xs font-semibold uppercase tracking-widest text-navy/45">30s hook</span>`}
+      </div>
+
+      <${VinylDisc} playing=${playing} labelColor=${song.labelColor} />
+
+      <div className="text-center mt-2 mb-4">
+        <h3 className="text-2xl font-bold leading-tight m-0">${song.title}</h3>
+        <div className="text-base font-medium text-navy/65 mt-0.5">${song.artist}</div>
+        <p className="hand text-[1.6rem] leading-snug text-hoop mt-2 mb-0">${song.caption}</p>
+      </div>
+
+      <div className="bg-cream border-2 border-navy rounded-xl p-3.5">
+        <div className="flex items-center justify-between text-sm font-semibold mb-2">
+          <button type="button" onClick=${onToggle} disabled=${!unlocked}
+            className=${"px-4 py-1.5 rounded-full border-2 border-navy font-semibold text-sm transition-transform active:translate-y-0.5 " + (playing ? "bg-butter text-navy" : "bg-hoop text-white") + (!unlocked ? " opacity-50 cursor-not-allowed" : " shadow-[2px_3px_0_var(--navy)] hover:-translate-y-0.5")}>
+            ${playing ? "⏸ Pause" : played && elapsed >= song.duration ? "↻ Replay" : elapsed > 0 ? "▶ Resume" : "▶ Play 30s"}
+          </button>
+          <span className="led font-bold text-lg text-navy" aria-label=${formatCountdown(remaining) + " remaining"}>${formatCountdown(remaining)}</span>
+        </div>
+        <div className="w-full h-3 bg-white border-2 border-navy rounded-full overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax=${song.duration} aria-valuenow=${Math.round(elapsed)}>
+          <div className="h-full bg-hoop transition-[width] duration-100 ease-linear" style=${{ width: pct + "%" }}></div>
+        </div>
+        ${missing && html`<div className="mt-2 text-[11px] text-navy/55 text-center font-medium">Drop hook clip in <code>/public/audio/${fileName}</code></div>`}
+      </div>
+
+      <${AnimatePresence}>
+        ${!unlocked && html`<${motion.div} initial=${{ opacity: 0 }} animate=${{ opacity: 1 }} exit=${{ opacity: 0 }} transition=${{ duration: 0.25 }}
+          className="absolute inset-0 rounded-2xl bg-cream/90 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center z-10">
+          <div className="bg-white border-[3px] border-navy rounded-2xl px-5 py-4 shadow-[4px_6px_0_rgba(29,45,68,0.14)] max-w-[230px]">
+            <div className="text-3xl mb-1" aria-hidden="true">🔒</div>
+            <div className="font-bold text-lg leading-snug mb-3">Listen to #${index} first 🔒</div>
+            <button type="button" onClick=${onUnlock} className="bg-transparent border-0 p-0 text-xs underline underline-offset-4 text-navy/60 hover:text-hoop">${P.unlockAnyway}</button>
+          </div>
+        <//>`}
+      <//>
+    <//>`;
+  }
+
+  function Playlist() {
+    const P = C.playlist;
+    const [activeIdx, setActiveIdx] = useState(null);
+    const [isPlaying, setIsPlaying] = useState(false);
+    const [elapsedList, setElapsedList] = useState(() => SONGS.map(() => 0));
+    const [playedList, setPlayedList] = useState(() => SONGS.map(() => false));
+    const [unlockedList, setUnlockedList] = useState(() => SONGS.map((_, i) => i === 0));
+    const [missingList, setMissingList] = useState(() => SONGS.map(() => false));
+    const audioRef = useRef(null);
+    const rafRef = useRef(null);
+    const lastTickRef = useRef(0);
+    const usingFallbackRef = useRef(false);
+    const elapsedRef = useRef(SONGS.map(() => 0));
+
+    const stopPlayback = useCallback((markDoneIdx = null) => {
+      if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+      const el = audioRef.current;
+      if (el) {
+        el.onloadedmetadata = null;
+        try { el.pause(); el.volume = 1; } catch (e) {}
+      }
+      setIsPlaying(false);
+      setActiveIdx(null);
+      if (markDoneIdx !== null) {
+        setPlayedList((prev) => prev.map((v, i) => (i === markDoneIdx ? true : v)));
+        if (markDoneIdx + 1 < SONGS.length) {
+          setUnlockedList((prev) => prev.map((v, i) => (i === markDoneIdx + 1 ? true : v)));
+        }
+      }
+    }, []);
+
+    useEffect(() => () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (audioRef.current) { try { audioRef.current.pause(); } catch (e) {} }
+    }, []);
+
+    useEffect(() => {
+      if (!isPlaying || activeIdx === null) return;
+      const idx = activeIdx;
+      const song = SONGS[idx];
+      lastTickRef.current = performance.now();
+
+      const step = (now) => {
+        const dt = Math.min(0.25, Math.max(0, (now - lastTickRef.current) / 1000));
+        lastTickRef.current = now;
+        const el = audioRef.current;
+
+        let nextElapsed = null;
+        if (!usingFallbackRef.current && el && !el.paused && isFinite(el.currentTime)) {
+          const fromAudio = el.currentTime - song.startTime;
+          if (fromAudio >= 0) nextElapsed = fromAudio;
+        }
+
+        const cur = nextElapsed !== null ? Math.max(elapsedRef.current[idx], nextElapsed) : elapsedRef.current[idx] + dt;
+        const clamped = Math.min(song.duration, cur);
+        elapsedRef.current[idx] = clamped;
+
+        if (!usingFallbackRef.current && el && !el.paused) {
+          const rem = song.duration - clamped;
+          el.volume = rem < 1.5 ? Math.max(0, rem / 1.5) : 1;
+        }
+
+        setElapsedList((prev) => prev.map((v, i) => (i === idx ? clamped : v)));
+
+        if (clamped >= song.duration) {
+          stopPlayback(idx);
+          return;
+        }
+        rafRef.current = requestAnimationFrame(step);
+      };
+
+      rafRef.current = requestAnimationFrame(step);
+      return () => { if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; } };
+    }, [isPlaying, activeIdx, stopPlayback]);
+
+    const toggleTrack = (idx) => {
+      if (!unlockedList[idx]) return;
+      if (activeIdx === idx && isPlaying) {
+        stopPlayback(null);
+        return;
+      }
+
+      if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+      const song = SONGS[idx];
+      let startOffset = elapsedRef.current[idx];
+      if (startOffset >= song.duration - 0.1) {
+        startOffset = 0;
+        elapsedRef.current[idx] = 0;
+        setElapsedList((prev) => prev.map((v, i) => (i === idx ? 0 : v)));
+      }
+
+      const el = audioRef.current;
+      if (el) {
+        el.onloadedmetadata = null;
+        try { el.pause(); } catch (e) {}
+      }
+      usingFallbackRef.current = missingList[idx];
+      setActiveIdx(idx);
+      setIsPlaying(true);
+
+      if (!missingList[idx] && el) {
+        const cleanSrc = String(song.src).replace(/^\//, "");
+        const targetTime = song.startTime + startOffset;
+        const startAudio = () => {
+          try {
+            el.currentTime = targetTime;
+            el.volume = 1;
+            const p = el.play();
+            if (p && typeof p.catch === "function") {
+              p.catch(() => {
+                usingFallbackRef.current = true;
+                setMissingList((prev) => prev.map((v, i) => (i === idx ? true : v)));
+              });
+            }
+          } catch (e) {
+            usingFallbackRef.current = true;
+            setMissingList((prev) => prev.map((v, i) => (i === idx ? true : v)));
+          }
+        };
+
+        el.onerror = () => {
+          usingFallbackRef.current = true;
+          setMissingList((prev) => prev.map((v, i) => (i === idx ? true : v)));
+        };
+
+        if (el.getAttribute("data-src") !== cleanSrc) {
+          el.setAttribute("data-src", cleanSrc);
+          el.src = cleanSrc;
+          el.load();
+          el.onloadedmetadata = () => { el.onloadedmetadata = null; startAudio(); };
+        } else {
+          startAudio();
+        }
+      }
+    };
+
+    const allPlayed = SONGS.every((_, i) => playedList[i]);
+
+    return html`<section id="playlist" className="relative max-w-[1180px] mx-auto px-12 py-24">
+      <${Stickers} list=${P.stickers} />
+      <audio ref=${audioRef} preload="none" className="hidden"></audio>
+      <div className="mb-12">
+        <div className="hand text-3xl text-hoop -rotate-2 mb-2">${P.note}</div>
+        <h2 className="text-5xl font-bold leading-[1.05] max-w-[24ch] mb-4">${P.heading}</h2>
+        <p className="text-xl text-navy/80 max-w-[46ch] m-0">${P.sub}</p>
+      </div>
+
+      <div className="grid grid-cols-3 gap-9 items-stretch">
+        ${SONGS.map((song, i) => html`<${VinylCard} key=${i} song=${song} index=${i}
+          unlocked=${unlockedList[i]} played=${playedList[i]} playing=${isPlaying && activeIdx === i}
+          elapsed=${elapsedList[i]} missing=${missingList[i]}
+          onToggle=${() => toggleTrack(i)}
+          onUnlock=${() => setUnlockedList((prev) => prev.map((v, j) => (j === i ? true : v)))} />`)}
+      </div>
+
+      <${AnimatePresence}>
+        ${allPlayed && html`<${motion.div} initial=${{ opacity: 0, y: 18 }} animate=${{ opacity: 1, y: 0 }} exit=${{ opacity: 0 }}
+          className="mt-14 bg-butter border-[3px] border-navy rounded-2xl px-8 py-6 flex items-center justify-between gap-6 shadow-[6px_8px_0_rgba(29,45,68,0.18)]">
+          <div className="text-2xl font-bold">${P.bannerText}</div>
+          <button type="button" onClick=${() => document.getElementById("letter").scrollIntoView({ behavior: "smooth" })} className="btn bg-white text-navy !py-2.5 !px-6 !text-lg shrink-0">${P.bannerBtn}</button>
+        <//>`}
+      <//>
+    </section>`;
+  }
+
+  /* ---------------- section 4: letter + scoreboard ---------------- */
+  function Letter() {
+    const L = C.letter;
+    return html`<section id="letter" className="relative max-w-[1180px] mx-auto px-12 py-24">
+      <${Stickers} list=${L.stickers} />
+      <${Heading} note=${L.note}>${L.heading}<//>
+      <div className="grid grid-cols-[1.35fr_1fr] gap-14 items-start">
+        <${motion.article} initial=${{ rotate: -1.5 }} whileHover=${{ rotate: 0 }} className="relative bg-white border-[3px] border-navy rounded-md px-12 pt-14 pb-10 shadow-[8px_10px_0_rgba(29,45,68,0.16)] ruled">
+          <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-4xl rotate-6" aria-hidden="true">📌</div>
+          <p className="hand text-[2.15rem] leading-[43px] m-0" style=${{ textWrap: "pretty" }}>${fill(L.text)}</p>
+        <//>
+        <div className="sticky top-10">
+          <${motion.div} initial=${{ rotate: 2 }} whileHover=${{ rotate: 0 }} className="bg-navy text-cream rounded-2xl border-[3px] border-navy p-7 shadow-[8px_10px_0_rgba(29,45,68,0.22)]" role="group" aria-label=${"Scoreboard: Friendship " + L.scoreboard.friendship + ", Ego " + L.scoreboard.ego}>
+            <div className="grid grid-cols-2 gap-5 text-center">
+              <div><div className="text-sm font-semibold tracking-[0.18em] mb-2">FRIENDSHIP</div><div className="led text-[5.5rem] leading-none font-bold text-butter bg-black/30 rounded-lg py-3">${L.scoreboard.friendship}</div></div>
+              <div><div className="text-sm font-semibold tracking-[0.18em] mb-2">EGO</div><div className="led text-[5.5rem] leading-none font-bold text-hoop bg-black/30 rounded-lg py-3">${L.scoreboard.ego}</div></div>
+            </div>
+            <div className="mt-6 pt-4 border-t-2 border-dashed border-cream/30 text-center text-lg tracking-wide text-butter">${L.scoreboard.footer}</div>
+          <//>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  /* ---------------- section 5: verdict ---------------- */
+  function Rain({ id }) {
+    const balls = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ x: Math.random() * 100, d: Math.random() * 1.4, t: 2.6 + Math.random() * 2, s: 34 + Math.random() * 34, r: (Math.random() - 0.5) * 720 })), [id]);
+    return html`<div className="fixed inset-0 pointer-events-none overflow-hidden" style=${{ zIndex: 70 }} aria-hidden="true">
+      ${balls.map((b, i) => html`<${motion.div} key=${i} style=${{ position: "absolute", left: b.x + "%", top: -90 }} initial=${{ y: 0, rotate: 0 }} animate=${{ y: window.innerHeight + 140, rotate: b.r }} transition=${{ delay: b.d, duration: b.t, ease: "easeIn" }}><${Ball} size=${b.s} /><//>`)}
+    </div>`;
+  }
+
+  function Verdict({ call, setCall }) {
+    const V = C.verdict;
+    const [rain, setRain] = useState(0);
+    const [picked, setPicked] = useState([]);
+    const [note, setNote] = useState("");
+    const [copied, setCopied] = useState(null);
+    const [sent, setSent] = useState(false);
+    const [drive, setDrive] = useState(0);
+    const ta = useRef(null);
+    useEffect(() => { if (!rain) return; const t = setTimeout(() => setRain(0), 6500); return () => clearTimeout(t); }, [rain]);
+    useEffect(() => { if (!drive) return; const t = setTimeout(() => setDrive(0), 5600); return () => clearTimeout(t); }, [drive]);
+    const pickCool = () => { setCall("cool"); setRain(Date.now()); setDrive(Date.now()); celebrate(); Sfx.play("cheer"); };
+    const toggleSnack = (i) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]));
+    const reply = () => {
+      const W = V.wa;
+      const list = picked.length ? picked.slice().sort((a, b) => a - b).map((i) => V.snacks[i].e + " " + V.snacks[i].label).join(", ") : W.noSnacks;
+      const lines = [fill(W.intro), W.verdict, W.snacks.replace("{list}", list)];
+      if (note.trim()) lines.push(W.note.replace("{note}", note.trim()));
+      return lines.join("\n");
+    };
+    const waUrl = () => "https://wa.me/" + V.wa.number + "?text=" + encodeURIComponent(reply());
+    const copy = async () => {
+      const text = reply();
+      try { await navigator.clipboard.writeText(text); setCopied("ok"); }
+      catch (e) { if (ta.current) { ta.current.focus(); ta.current.select(); } setCopied("fail"); }
+    };
+    return html`<section id="verdict" className="relative max-w-[1180px] mx-auto px-12 pt-24 pb-32">
+      <${Stickers} list=${V.stickers} />
+      ${rain ? html`<${Rain} id=${rain} />` : null}
+      ${drive ? html`<${DriveBy} id=${drive} />` : null}
+      <div className="max-w-[820px] mx-auto text-center">
+        <h2 className="text-6xl font-bold leading-tight mb-10">${V.heading}</h2>
+        <div className="flex justify-center gap-6 flex-wrap">
+          <button type="button" onClick=${pickCool} className=${"btn " + (call === "cool" ? "bg-butter" : "bg-hoop text-white")}>${V.coolBtn}</button>
+          <button type="button" onClick=${() => setCall(call === "cool" ? "cool" : "mad")} className=${"btn bg-white " + (call === "mad" || call === "less" ? "!bg-butter" : "")}>${V.madBtn}</button>
+        </div>
+        <${AnimatePresence} mode="wait">
+          ${call === "cool" && html`<${motion.div} key="cool" initial=${{ opacity: 0, y: 24 }} animate=${{ opacity: 1, y: 0 }} exit=${{ opacity: 0 }} className="mt-14 relative bg-white border-[3px] border-navy rounded-2xl p-10 text-left shadow-[8px_10px_0_rgba(29,45,68,0.16)]">
+            <${motion.div} initial=${{ scale: 0, rotate: -40 }} animate=${{ scale: 1, rotate: -8 }} transition=${{ type: "spring", stiffness: 200, damping: 10, delay: 0.2 }} className="absolute -top-12 -right-6 text-[84px] leading-none sticker-shadow" aria-hidden="true">🏆<//>
+            <p className="text-3xl font-semibold leading-snug mb-8 pr-16" role="status">${V.coolMsg}</p>
+            <div className="hand text-3xl text-hoop mb-3">${V.snackLabel}</div>
+            <div className="flex flex-wrap gap-3 mb-8" role="group" aria-label=${V.snackLabel}>
+              ${V.snacks.map((s, i) => html`<${motion.button} key=${i} type="button" aria-pressed=${picked.includes(i)} onClick=${() => toggleSnack(i)} whileHover=${{ rotate: -3, scale: 1.05 }} whileTap=${{ scale: 0.95 }}
+                className=${"border-[3px] border-navy rounded-full px-5 py-2 text-lg font-medium " + (picked.includes(i) ? "bg-butter shadow-[3px_4px_0_var(--navy)]" : "bg-cream")}>${s.e} ${s.label}<//>`)}
+            </div>
+            <label htmlFor="note" className="hand text-3xl text-hoop block mb-2">${V.noteLabel}</label>
+            <textarea id="note" value=${note} onChange=${(e) => setNote(e.target.value)} rows="3" placeholder=${V.notePlaceholder}
+              className="w-full rounded-xl border-[3px] border-navy bg-cream p-4 text-xl font-display resize-none mb-5"></textarea>
+            <div className="flex flex-col items-start gap-3">
+              <a href=${waUrl()} target="_blank" rel="noopener noreferrer" onClick=${() => setSent(true)} className="btn bg-hoop text-white !py-2.5 !text-lg inline-block no-underline">${V.wa.btn}</a>
+              <button type="button" onClick=${copy} className="bg-transparent border-0 p-0 text-base underline underline-offset-4 text-navy/70 hover:text-hoop">${V.wa.copyLink}</button>
+              <span className="text-base min-h-[1.5rem]" role="status">${copied === "ok" ? V.copied : copied === "fail" ? V.copyFail : sent ? V.wa.sentHint : ""}</span>
+            </div>
+            <textarea ref=${ta} readOnly value=${reply()} aria-label="Your reply, ready to copy" rows="2" className=${"w-full mt-4 text-base rounded-lg border-2 border-navy/20 bg-transparent p-3 resize-none " + (copied === "fail" ? "" : "sr-only")}></textarea>
+          <//>`}
+          ${(call === "mad" || call === "less") && html`<${motion.div} key="mad" initial=${{ opacity: 0, y: 24 }} animate=${{ opacity: 1, y: 0 }} exit=${{ opacity: 0 }} className="mt-14 bg-white border-[3px] border-navy rounded-2xl p-10 shadow-[8px_10px_0_rgba(29,45,68,0.16)]">
+            <p className="text-3xl font-semibold leading-snug mb-6" role="status">${call === "less" ? V.lessMsg : V.madMsg}</p>
+            ${call === "mad" && html`<button type="button" onClick=${() => setCall("less")} className="hand text-3xl text-hoop underline decoration-wavy underline-offset-4 hover:text-navy">${V.lessBtn}</button>`}
+          <//>`}
+        <//>
+      </div>
+      <div className="hand text-3xl text-center mt-24 opacity-70">${C.footer}</div>
+    </section>`;
+  }
+
+  /* ---------------- floating sticker companion ---------------- */
+  const COMPANION_SECTIONS = [
+    { id: "hero", text: "Okay, I'm listening... 👀" },
+    { id: "fouls", text: "Hmm, fair points 🤔" },
+    { id: "plays", text: "Okay those were cute 📸" },
+    { id: "game", text: "Watch me swish this 🏀" },
+    { id: "road", text: "Ooh, a Mini! 🚗" },
+    { id: "playlist", text: "Hold on, my song! 🎧" },
+    { id: "letter", text: "Aww okay... 🥺" },
+    { id: "verdict", text: "What should I pick? ✨" },
+  ];
+
+  function FloatingCompanion({ verdictCall }) {
+    const [sectionId, setSectionId] = useState("hero");
+    const [vh, setVh] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 800));
+    const [imgErr, setImgErr] = useState(false);
+    const [tapBurst, setTapBurst] = useState(null);
+    const [wiggleKey, setWiggleKey] = useState(0);
+    const burstTimer = useRef(null);
+
+    const { scrollYProgress } = useScroll();
+    const startY = Math.max(88, Math.round(vh * 0.14));
+    const endY = Math.max(120, vh - 172);
+    const rawY = useTransform(scrollYProgress, [0, 1], [startY, endY]);
+    const smoothY = useSpring(rawY, { stiffness: 90, damping: 20, mass: 0.8 });
+
+    const rawRotate = useTransform(scrollYProgress, [0, 0.18, 0.36, 0.54, 0.72, 0.88, 1], [-4, 5, -5, 4, -4, 3, 0]);
+    const smoothRotate = useSpring(rawRotate, { stiffness: 110, damping: 16 });
+
+    const rawScale = useTransform(scrollYProgress, [0, 0.86, 1], [1, 1, 1.1]);
+    const smoothScale = useSpring(rawScale, { stiffness: 140, damping: 18 });
+
+    useEffect(() => {
+      const onResize = () => setVh(window.innerHeight);
+      const detectSection = () => {
+        const docBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 40;
+        if (docBottom) { setSectionId("verdict"); return; }
+        const threshold = window.innerHeight * 0.48;
+        let current = "hero";
+        for (const s of COMPANION_SECTIONS) {
+          const el = document.getElementById(s.id);
+          if (el && el.getBoundingClientRect().top <= threshold) current = s.id;
+        }
+        setSectionId(current);
+      };
+      detectSection();
+      window.addEventListener("scroll", detectSection, { passive: true });
+      window.addEventListener("resize", onResize);
+      window.addEventListener("resize", detectSection);
+      return () => {
+        window.removeEventListener("scroll", detectSection);
+        window.removeEventListener("resize", onResize);
+        window.removeEventListener("resize", detectSection);
+        clearTimeout(burstTimer.current);
+      };
+    }, []);
+
+    const bubbleText = useMemo(() => {
+      if (sectionId === "verdict") {
+        if (verdictCall === "cool") return "Yay! Peace achieved 🎉🧡";
+        if (verdictCall === "mad" || verdictCall === "less") return "Taking my time 💛";
+      }
+      const found = COMPANION_SECTIONS.find((s) => s.id === sectionId);
+      return found ? found.text : COMPANION_SECTIONS[0].text;
+    }, [sectionId, verdictCall]);
+
+    const onTap = () => {
+      const id = Date.now();
+      setWiggleKey((k) => k + 1);
+      setTapBurst(
+        Array.from({ length: 9 }, (_, i) => ({
+          id: id + "-" + i,
+          e: ["✨", "💛", "🏀"][i % 3],
+          x: (Math.random() - 0.5) * 120,
+          y: -45 - Math.random() * 65,
+          r: (Math.random() - 0.5) * 90,
+          d: i * 0.04,
+        }))
+      );
+      clearTimeout(burstTimer.current);
+      burstTimer.current = setTimeout(() => setTapBurst(null), 1300);
+    };
+
+    const cleanSrc = String(STICKER_SRC).replace(/^\//, "");
+    const stickerShadow = "drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 8px 14px rgba(29,45,68,0.22))";
+
+    return html`<${motion.div}
+      className="fixed top-0 right-6 z-40 pointer-events-auto select-none"
+      style=${{ y: smoothY, rotate: smoothRotate, scale: smoothScale, originX: 0.7, originY: 0.7 }}>
+      <div className="relative flex items-center">
+        <${AnimatePresence} mode="wait">
+          <${motion.div} key=${bubbleText}
+            initial=${{ opacity: 0, scale: 0.8, x: 10 }}
+            animate=${{ opacity: 1, scale: 1, x: 0 }}
+            exit=${{ opacity: 0, scale: 0.85, x: 6 }}
+            transition=${{ type: "spring", stiffness: 280, damping: 20 }}
+            className="absolute right-full mr-3 top-2 whitespace-nowrap bg-white border-[2.5px] border-navy rounded-2xl px-3.5 py-1.5 text-sm font-semibold text-navy shadow-[3px_4px_0_var(--navy)] pointer-events-none">
+            ${bubbleText}
+            <span className="absolute top-1/2 -right-[7px] -translate-y-1/2 w-3 h-3 bg-white border-r-[2.5px] border-t-[2.5px] border-navy rotate-45"></span>
+          <//>
+        <//>
+
+        ${tapBurst && tapBurst.map((b) => html`<${motion.div} key=${b.id}
+          className="absolute left-1/2 top-1/3 text-xl leading-none pointer-events-none z-20"
+          initial=${{ x: 0, y: 0, opacity: 1, scale: 0.5, rotate: 0 }}
+          animate=${{ x: b.x, y: b.y, opacity: 0, scale: 1.25, rotate: b.r }}
+          transition=${{ duration: 0.9, delay: b.d, ease: "easeOut" }}
+          aria-hidden="true">${b.e}<//>`)}
+
+        <${motion.button}
+          type="button"
+          onClick=${onTap}
+          aria-label="Tap your sticker companion"
+          className="relative p-0 border-0 bg-transparent cursor-pointer focus-visible:outline-none"
+          whileHover=${{ scale: 1.07 }}
+          whileTap=${{ scale: 0.93 }}
+          animate=${verdictCall === "cool"
+            ? { y: [0, -22, 0, -14, 0], rotate: [0, -8, 8, -4, 0] }
+            : { y: [0, -7, 0] }}
+          transition=${verdictCall === "cool"
+            ? { duration: 0.9, repeat: 2, ease: "easeOut" }
+            : { duration: 3, repeat: Infinity, ease: "easeInOut" }}>
+          <${motion.div}
+            key=${wiggleKey}
+            initial=${wiggleKey > 0 ? { rotate: -14, scale: 1.15, y: -12 } : false}
+            animate=${{ rotate: 0, scale: 1, y: 0 }}
+            transition=${{ type: "spring", stiffness: 320, damping: 12 }}>
+            ${imgErr
+              ? html`<div className="w-24 h-24 lg:w-28 lg:h-28 rounded-full bg-butter border-[5px] border-white flex items-center justify-center text-5xl shadow-[0_8px_16px_rgba(29,45,68,0.22)]">🧡</div>`
+              : html`<img src=${cleanSrc} alt="Harshitha sticker companion" draggable="false" onError=${(e) => { if (e.currentTarget.naturalWidth === 0) setImgErr(true); }}
+                  className="w-24 lg:w-28 h-auto block pointer-events-none"
+                  style=${{ filter: stickerShadow }} />`}
+          <//>
+        <//>
+      </div>
+    <//>`;
+  }
+
+  /* ---------------- app ---------------- */
+  function App() {
+    const [ok, setOk] = useState(isDesktop);
+    const [verdictCall, setVerdictCall] = useState(null);
+    useEffect(() => {
+      const f = () => setOk(isDesktop());
+      window.addEventListener("resize", f); return () => window.removeEventListener("resize", f);
+    }, []);
+    return html`<${MotionConfig} reducedMotion="user">
+      ${ok ? html`<div className="relative overflow-x-hidden">
+        <${CourtLines} />
+        <${FloatingCompanion} verdictCall=${verdictCall} />
+        <main className="relative" style=${{ zIndex: 1 }}><${Hero} /><${Fouls} /><${Gallery} /><${Shootout} /><${Road} /><${Playlist} /><${Letter} /><${Verdict} call=${verdictCall} setCall=${setVerdictCall} /></main>
+      </div>` : html`<${Blocker} />`}
+    <//>`;
+  }
+  ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} />`);
+})();
+</script>
+
+</body></html>
