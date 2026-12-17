@@ -683,7 +683,7 @@ const STICKER_SRC = "images/harshitha-sticker.png";
     <//>`;
   }
 
-  function Playlist() {
+  function Playlist({ pauseSignal }) {
     const P = C.playlist;
     const [activeIdx, setActiveIdx] = useState(null);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -718,6 +718,10 @@ const STICKER_SRC = "images/harshitha-sticker.png";
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (audioRef.current) { try { audioRef.current.pause(); } catch (e) {} }
     }, []);
+
+    useEffect(() => {
+      if (pauseSignal > 0) stopPlayback(null);
+    }, [pauseSignal, stopPlayback]);
 
     useEffect(() => {
       if (!isPlaying || activeIdx === null) return;
@@ -872,6 +876,114 @@ const STICKER_SRC = "images/harshitha-sticker.png";
     </section>`;
   }
 
+  /* ---------------- one last surprise video ---------------- */
+  const SURPRISE_STICKERS = [
+    { e: "🎬", top: "4%", left: "3%", rot: -12, size: 44 },
+    { e: "✨", top: "8%", right: "4%", rot: 14, size: 42 },
+    { e: "🎁", top: "82%", left: "4%", rot: 10, size: 44 },
+    { e: "🍿", top: "84%", right: "3%", rot: -10, size: 44 },
+  ];
+
+  function Surprise({ state, setState, onPausePlaylist }) {
+    const SV = window.SURPRISE_VIDEO || {
+      src: "videos/surprise.mp4",
+      duration: 39,
+      coverTitle: "Wait—don't scroll past this 🎁",
+      coverSubtext: "I hid one last surprise right here. Tap to unlock 39 seconds of good vibes.",
+      afterMessage: "I know you're smiling seeing this video right now 😄 Give a wide smile—it's totally fine, take your time! 💛",
+    };
+    const [videoErr, setVideoErr] = useState(false);
+    const videoRef = useRef(null);
+    const cleanSrc = String(SV.src).replace(/^\//, "");
+    const unlocked = state !== "locked";
+
+    const unwrap = () => {
+      onPausePlaylist();
+      setState("playing");
+      burst({ particleCount: 55, spread: 72, origin: { x: 0.5, y: 0.58 } });
+    };
+
+    useEffect(() => {
+      if (unlocked && !videoErr && videoRef.current) {
+        const v = videoRef.current;
+        const p = v.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      }
+    }, [unlocked, videoErr]);
+
+    return html`<section id="surprise" className="relative max-w-[1180px] mx-auto px-12 py-24">
+      <${Stickers} list=${SURPRISE_STICKERS} />
+      <${Heading} note="One last surprise" wide=${true}>${SV.coverTitle}<//>
+
+      <div className="max-w-[780px] mx-auto">
+        <${AnimatePresence} mode="wait">
+          ${!unlocked
+            ? html`<${motion.div} key="cover"
+                initial=${{ opacity: 0, y: 18, rotate: -1.5 }}
+                animate=${{ opacity: 1, y: 0, rotate: -1.2 }}
+                exit=${{ opacity: 0, scale: 0.9, rotate: 2 }}
+                whileHover=${{ rotate: [ -1.2, 1.2, -0.8, 0 ], scale: 1.015 }}
+                transition=${{ duration: 0.35 }}
+                className="relative bg-white border-[3px] border-navy rounded-2xl px-10 py-14 text-center shadow-[8px_10px_0_rgba(29,45,68,0.16)]">
+                <span className="tape"></span>
+                <div className="inline-block bg-butter border-2 border-navy rounded-full px-4 py-1 text-sm font-bold tracking-wide mb-5 shadow-[2px_3px_0_var(--navy)]">
+                  ${SV.duration} sec surprise
+                </div>
+                <div className="text-6xl mb-4" aria-hidden="true">🎁</div>
+                <h3 className="text-3xl font-bold mb-3">${SV.coverTitle}</h3>
+                <p className="text-xl text-navy/75 max-w-[38ch] mx-auto mb-8">${SV.coverSubtext}</p>
+                <button type="button" onClick=${unwrap} className="btn bg-hoop text-white">
+                  Tap to unwrap the surprise ✨
+                </button>
+              <//>`
+            : html`<${motion.div} key="player"
+                initial=${{ opacity: 0, scale: 0.94, y: 16 }}
+                animate=${{ opacity: 1, scale: 1, y: 0 }}
+                transition=${{ type: "spring", stiffness: 200, damping: 20 }}
+                className="relative bg-white border-[3px] border-navy rounded-2xl p-5 shadow-[8px_10px_0_rgba(29,45,68,0.18)]">
+                <span className="tape"></span>
+                ${videoErr
+                  ? html`<div className="aspect-video rounded-xl border-[3px] border-dashed border-navy/35 bg-butter/40 flex flex-col items-center justify-center p-8 text-center">
+                      <div className="text-5xl mb-3" aria-hidden="true">🎬</div>
+                      <div className="hand text-3xl mb-2">Surprise video goes here</div>
+                      <div className="text-sm text-navy/65">Drop your clip at <code>${cleanSrc}</code></div>
+                    </div>`
+                  : html`<div className="rounded-xl overflow-hidden border-2 border-navy bg-navy">
+                      <video ref=${videoRef} src=${cleanSrc} controls playsInline preload="metadata"
+                        onPlay=${() => { onPausePlaylist(); if (state !== "ended") setState("playing"); }}
+                        onEnded=${() => setState("ended")}
+                        onError=${(e) => { if (e.currentTarget.error) setVideoErr(true); }}
+                        className="w-full max-h-[520px] aspect-video object-contain block mx-auto" />
+                    </div>`}
+                <div className="mt-4 flex items-center justify-between gap-4 px-1">
+                  <span className="hand text-2xl text-hoop">${state === "ended" ? "Hope that made you smile 💛" : "Watch till the end…"}</span>
+                  ${state !== "ended" && html`<button type="button" onClick=${() => setState("ended")}
+                    className="bg-transparent border-0 p-0 text-sm underline underline-offset-4 text-navy/60 hover:text-hoop">
+                    Done watching? Click here
+                  </button>`}
+                </div>
+              <//>`}
+        <//>
+
+        <${AnimatePresence}>
+          ${state === "ended" && html`<${motion.div} key="after-note"
+            initial=${{ opacity: 0, y: 20, rotate: -1 }}
+            animate=${{ opacity: 1, y: 0, rotate: -0.5 }}
+            exit=${{ opacity: 0 }}
+            transition=${{ type: "spring", stiffness: 180, damping: 18 }}
+            className="mt-10 relative bg-butter border-[3px] border-navy rounded-2xl px-10 py-8 text-center shadow-[6px_8px_0_rgba(29,45,68,0.18)]">
+            <div className="text-3xl font-bold leading-snug mb-2">I know you're smiling seeing this video right now 😄</div>
+            <p className="hand text-3xl text-navy/90 leading-snug m-0 mb-6">Give a wide smile—it's totally fine! No rush, take your moment. 💛</p>
+            <button type="button" onClick=${() => document.getElementById("verdict").scrollIntoView({ behavior: "smooth" })}
+              className="btn bg-white text-navy !py-2.5 !px-6 !text-lg">
+              Okay, ready for the final call →
+            </button>
+          <//>`}
+        <//>
+      </div>
+    </section>`;
+  }
+
   /* ---------------- section 5: verdict ---------------- */
   function Rain({ id }) {
     const balls = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ x: Math.random() * 100, d: Math.random() * 1.4, t: 2.6 + Math.random() * 2, s: 34 + Math.random() * 34, r: (Math.random() - 0.5) * 720 })), [id]);
@@ -954,10 +1066,11 @@ const STICKER_SRC = "images/harshitha-sticker.png";
     { id: "road", text: "Ooh, a Mini! 🚗" },
     { id: "playlist", text: "Hold on, my song! 🎧" },
     { id: "letter", text: "Aww okay... 🥺" },
+    { id: "surprise", text: "Ooh, what's behind this? 👀" },
     { id: "verdict", text: "What should I pick? ✨" },
   ];
 
-  function FloatingCompanion({ verdictCall }) {
+  function FloatingCompanion({ verdictCall, surpriseState }) {
     const [sectionId, setSectionId] = useState("hero");
     const [vh, setVh] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 800));
     const [imgErr, setImgErr] = useState(false);
@@ -1003,13 +1116,18 @@ const STICKER_SRC = "images/harshitha-sticker.png";
     }, []);
 
     const bubbleText = useMemo(() => {
+      if (sectionId === "surprise") {
+        if (surpriseState === "playing") return "Wait a second... 🥹";
+        if (surpriseState === "ended") return "Okay fine, I'm smiling 😄";
+        return "Ooh, what's behind this? 👀";
+      }
       if (sectionId === "verdict") {
         if (verdictCall === "cool") return "Yay! Peace achieved 🎉🧡";
         if (verdictCall === "mad" || verdictCall === "less") return "Taking my time 💛";
       }
       const found = COMPANION_SECTIONS.find((s) => s.id === sectionId);
       return found ? found.text : COMPANION_SECTIONS[0].text;
-    }, [sectionId, verdictCall]);
+    }, [sectionId, verdictCall, surpriseState]);
 
     const onTap = () => {
       const id = Date.now();
@@ -1087,6 +1205,8 @@ const STICKER_SRC = "images/harshitha-sticker.png";
   function App() {
     const [ok, setOk] = useState(isDesktop);
     const [verdictCall, setVerdictCall] = useState(null);
+    const [surpriseState, setSurpriseState] = useState("locked"); // locked | playing | ended
+    const [pauseAudioSignal, setPauseAudioSignal] = useState(0);
     useEffect(() => {
       const f = () => setOk(isDesktop());
       window.addEventListener("resize", f); return () => window.removeEventListener("resize", f);
@@ -1094,8 +1214,8 @@ const STICKER_SRC = "images/harshitha-sticker.png";
     return html`<${MotionConfig} reducedMotion="user">
       ${ok ? html`<div className="relative overflow-x-hidden">
         <${CourtLines} />
-        <${FloatingCompanion} verdictCall=${verdictCall} />
-        <main className="relative" style=${{ zIndex: 1 }}><${Hero} /><${Fouls} /><${Gallery} /><${Shootout} /><${Road} /><${Playlist} /><${Letter} /><${Verdict} call=${verdictCall} setCall=${setVerdictCall} /></main>
+        <${FloatingCompanion} verdictCall=${verdictCall} surpriseState=${surpriseState} />
+        <main className="relative" style=${{ zIndex: 1 }}><${Hero} /><${Fouls} /><${Gallery} /><${Shootout} /><${Road} /><${Playlist} pauseSignal=${pauseAudioSignal} /><${Letter} /><${Surprise} state=${surpriseState} setState=${setSurpriseState} onPausePlaylist=${() => setPauseAudioSignal((n) => n + 1)} /><${Verdict} call=${verdictCall} setCall=${setVerdictCall} /></main>
       </div>` : html`<${Blocker} />`}
     <//>`;
   }

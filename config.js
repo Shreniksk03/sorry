@@ -1,4 +1,16 @@
 /* ------------------------------------------------------------------
+   SURPRISE_VIDEO: "One Last Surprise" 39-second video reveal config.
+   Drop your clip at videos/surprise.mp4 (relative to index.html).
+------------------------------------------------------------------- */
+window.SURPRISE_VIDEO = {
+  src: "videos/surprise.mp4",
+  duration: 39,
+  coverTitle: "Wait—don't scroll past this 🎁",
+  coverSubtext: "I hid one last surprise right here. Tap to unlock 39 seconds of good vibes.",
+  afterMessage: "I know you're smiling seeing this video right now 😄 Give a wide smile—it's totally fine, take your time! 💛",
+};
+
+/* ------------------------------------------------------------------
    config.js: every word, color, emoji and snack on the site lives here.
    Edit freely. Use {name} anywhere in a string to insert friendName.
 ------------------------------------------------------------------- */

@@ -3,7 +3,7 @@
   "trailingSlash": false,
   "headers": [
     {
-      "source": "/(images|audio)/(.*)",
+      "source": "/(images|audio|videos)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
